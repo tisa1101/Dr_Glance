@@ -5,7 +5,7 @@ const isDev = import.meta.env.DEV
 
 export const API_BASE = isDev
   ? '' // use Vite proxy in dev (avoids CORS)
-  : (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000')
+  : (import.meta.env.VITE_API_BASE_URL || 'https://dr-glance.onrender.com')
 
 export const api = {
   post: async (path, body, options = {}) => {

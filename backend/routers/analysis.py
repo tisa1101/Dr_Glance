@@ -348,7 +348,13 @@ except Exception as exc:
 
 router = APIRouter()
 
-MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "eye_health_classifier.h5"
+candidate_model_paths = [
+    Path(__file__).resolve().parent.parent / "models" / "eye_health_classifier.h5",
+    Path(__file__).resolve().parents[2] / "models" / "eye_health_classifier.h5",
+    Path("models/eye_health_classifier.h5").resolve(),
+    Path("../models/eye_health_classifier.h5").resolve(),
+]
+MODEL_PATH = next((p for p in candidate_model_paths if p.exists()), candidate_model_paths[0])
 DATASET_ROOT = os.environ.get("EYE_DATASET_DIR") or str(Path(__file__).resolve().parents[2] / "datasets" / "eye_dataset")
 
 eye_model = None
