@@ -129,28 +129,62 @@ const SymptomChecker = ({ setActiveTab }) => {
         {/* ── Left Selection Panel ── */}
         <div className="selection-panel card" style={{ padding: '1.5rem', background: 'var(--card, rgba(19, 21, 29, 0.86))' }}>
           {/* High-Contrast Luxury Pill Switcher */}
-          <div className="type-toggle">
+          <div className="type-toggle" style={{
+            display: 'flex',
+            background: 'rgba(255, 255, 255, 0.05)',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            borderRadius: '9999px',
+            padding: '4px',
+            marginBottom: '1.25rem',
+            gap: '6px'
+          }}>
             <button 
               type="button"
               className={`toggle-btn ${activeTab === 'eye' ? 'active' : ''}`}
               onClick={() => { setActiveTabMode('eye'); setSelectedSymptoms([]); }}
               style={{
+                flex: 1,
+                padding: '0.65rem 1rem',
+                borderRadius: '9999px',
+                border: activeTab === 'eye' ? '1px solid #ffffff' : '1px solid transparent',
                 background: activeTab === 'eye' ? '#ffffff' : 'transparent',
-                color: activeTab === 'eye' ? '#090a0f' : 'var(--text-2, #9ca3af)',
+                color: activeTab === 'eye' ? '#090a0f' : '#cbd5e1',
+                fontWeight: 700,
+                fontSize: '0.86rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem',
+                transition: 'all 0.2s ease',
+                boxShadow: activeTab === 'eye' ? '0 4px 16px rgba(255, 255, 255, 0.2)' : 'none',
               }}
             >
-              <Eye size={18} /> Eye Symptoms
+              <Eye size={18} color={activeTab === 'eye' ? '#090a0f' : '#38bdf8'} /> Eye Symptoms
             </button>
             <button 
               type="button"
               className={`toggle-btn ${activeTab === 'mouth' ? 'active' : ''}`}
               onClick={() => { setActiveTabMode('mouth'); setSelectedSymptoms([]); }}
               style={{
+                flex: 1,
+                padding: '0.65rem 1rem',
+                borderRadius: '9999px',
+                border: activeTab === 'mouth' ? '1px solid #ffffff' : '1px solid transparent',
                 background: activeTab === 'mouth' ? '#ffffff' : 'transparent',
-                color: activeTab === 'mouth' ? '#090a0f' : 'var(--text-2, #9ca3af)',
+                color: activeTab === 'mouth' ? '#090a0f' : '#cbd5e1',
+                fontWeight: 700,
+                fontSize: '0.86rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem',
+                transition: 'all 0.2s ease',
+                boxShadow: activeTab === 'mouth' ? '0 4px 16px rgba(255, 255, 255, 0.2)' : 'none',
               }}
             >
-              <Smile size={18} /> Mouth Symptoms
+              <Smile size={18} color={activeTab === 'mouth' ? '#090a0f' : '#34d399'} /> Mouth Symptoms
             </button>
           </div>
 
