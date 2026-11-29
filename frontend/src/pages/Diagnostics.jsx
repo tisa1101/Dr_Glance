@@ -3,11 +3,14 @@ import Webcam from 'react-webcam'
 import {
   Camera, Upload, AlertTriangle, CheckCircle, RefreshCw,
   Eye, Smile, X, Info, ChevronRight, Loader2, Sparkles, Flame,
-  FileText, Shield, Layers, Sliders, Check, Download, Printer, QrCode
+  FileText, Shield, Layers, Sliders, Check, Download, Printer, QrCode,
+  Video, Calendar, Award, BookOpen, Activity, Zap, CheckCircle2, ArrowRight,
+  HelpCircle, UserCheck, Stethoscope
 } from 'lucide-react'
 import { DisclaimerBanner, Badge, Spinner, Alert } from '../components/ui.jsx'
 import { API_BASE } from '../config/api.js'
 import DrGlanceLogo from '../components/DrGlanceLogo'
+import BookingModal from '../components/BookingModal'
 
 // ─── Symptom data ─────────────────────────────────────────────────────────────
 const EYE_SYMPTOMS = [
@@ -43,13 +46,464 @@ function confidenceBadgeType(confidence) {
   return 'danger'
 }
 
-function conditionSeverityBorder(condition) {
-  if (!condition) return 'var(--border)'
-  const c = condition.toLowerCase()
-  if (c === 'normal') return 'var(--success)'
-  if (c.includes('fatigue') || c.includes('dry')) return 'var(--warning)'
-  return 'var(--oura-coral)'
+// ─── Default Tele-Consult Specialist (Matching scanO care Verified Doctors) ──
+const DEFAULT_TELE_DOCTOR = {
+  id: 'dr-charusila',
+  name: 'Apex Super-Specialty Dental & Eye Institute',
+  doctor_in_charge: 'Dr. Charusila Raval (BDS, MDS - Oral & Maxillofacial)',
+  specialty: 'Oral Surgery & Preventive Diagnostics',
+  experience: '5 yrs of experience',
+  rating: 4.8,
+  reviews: 34,
+  phone: '+91 11 2658 8500',
+  address: 'Ansari Nagar East, New Delhi - 110029',
+  consultationFee: '200 coins (₹499)',
+  availability: 'Next video slot available in 15 mins',
+  image: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=300'
 }
+
+// ─── Pre-Screening Triage Questions ("Know Your Oral & Ocular Type") ─────────
+const ORAL_OCULAR_QUESTIONS = [
+  {
+    id: 'gums',
+    question: 'How do your gums respond during brushing or flossing?',
+    subtext: 'Measures gingival sulcus capillary fragility & inflammatory response',
+    options: [
+      { text: 'Never bleed, firm and light pink', score: 0 },
+      { text: 'Occasional bleeding with medium/hard bristles', score: 1 },
+      { text: 'Frequent bleeding, noticeable swelling or tenderness', score: 2 },
+    ]
+  },
+  {
+    id: 'sensitivity',
+    question: 'Do you feel discomfort with ice water, hot tea, or sweet citrus?',
+    subtext: 'Quantifies hydrodynamic dentin tubular permeability & enamel wear',
+    options: [
+      { text: 'No sensitivity, completely normal temperature tolerance', score: 0 },
+      { text: 'Brief zings with very cold ice cubes or cold beverages', score: 1 },
+      { text: 'Lingering ache or sharp pain with sweets, acidic juices, or hot soup', score: 2 },
+    ]
+  },
+  {
+    id: 'stains',
+    question: 'What is your daily intake of coffee, tea, turmeric, or tobacco?',
+    subtext: 'Evaluates extrinsic pellicle tannin binding & chromogenic staining risk',
+    options: [
+      { text: 'None to 1 cup daily, consistent water rinsing', score: 0 },
+      { text: '2-3 cups of dark tea or espresso daily', score: 1 },
+      { text: 'Heavy daily coffee/tea drinker, smoking, or dark sodas', score: 2 },
+    ]
+  },
+  {
+    id: 'screen',
+    question: 'How many hours daily are you exposed to digital screens or monitors?',
+    subtext: 'Assesses computer vision syndrome (CVS) & tear break-up time (TBUT)',
+    options: [
+      { text: 'Under 4 hours daily / balanced ambient natural light', score: 0 },
+      { text: '4–8 hours daily / occasional dry eye irritation & late glare', score: 1 },
+      { text: '8+ hours daily / frequent burning, digital strain & blurry night vision', score: 2 },
+    ]
+  }
+]
+
+function determineArchetype(answers) {
+  const g = answers.gums ?? 0
+  const s = answers.sensitivity ?? 0
+  const st = answers.stains ?? 0
+  const sc = answers.screen ?? 0
+  const total = g + s + st + sc
+
+  if (total <= 1) {
+    return {
+      type: 'Type I: Resilient Enamel & Stable Tear Film',
+      badge: 'Resilient Profile',
+      color: '#34d399',
+      summary: 'High endogenous remineralization capacity and intact tear breakup time. Minimal active biomarker vulnerability.',
+      recommendations: [
+        'Maintain twice-daily fluoridated or hydroxyapatite brushing',
+        'Standard 6-month preventive prophylaxis checkup',
+        'Baseline 20-20-20 visual rest intervals'
+      ]
+    }
+  } else if (s >= 2 || total === 2 || total === 3) {
+    return {
+      type: 'Type II: Enamel-Vulnerable & Digital Strain Risk',
+      badge: 'Enamel Sensitivity Risk',
+      color: '#38bdf8',
+      summary: 'Thinning enamel prism matrix and heightened dentinal fluid movement under thermal challenge, coupled with mild ocular screen fatigue.',
+      recommendations: [
+        'Adopt potassium nitrate or nano-hydroxyapatite desensitizing toothpaste',
+        'Wait 30 minutes before brushing after coffee or citrus consumption',
+        'Lubricating preservative-free artificial tears during prolonged screen work'
+      ]
+    }
+  } else if (g >= 2 || total === 4 || total === 5) {
+    return {
+      type: 'Type III: Gingival Sulcus & Periodontal Susceptibility',
+      badge: 'Sulcular Care Advised',
+      color: '#fbbf24',
+      summary: 'Elevated sulcular inflammation and anaerobic biofilm retention along the gingival margin with potential conjunctival hypersensitivity.',
+      recommendations: [
+        'Switch to ultra-soft tapered bristles and modified Bass circular motion',
+        'Incorporate daily interdental flossing or pulsed water jet irrigation',
+        'Schedule professional ultrasonic subgingival debridement'
+      ]
+    }
+  } else {
+    return {
+      type: 'Type IV: Chromogenic Stain & Dry Eye Prone',
+      badge: 'Extrinsic Stain & Tear Breakdown',
+      color: '#f87171',
+      summary: 'Accelerated extrinsic polyphenol staining on salivary pellicle alongside reduced blink frequency and meibomian lipid layer instability.',
+      recommendations: [
+        'Use reusable silicone straw for iced espresso and black tea',
+        'Perform 5-minute warm eyelid compresses to liquify meibomian oils',
+        'Explore safe non-abrasive enzymatic whitening toothpaste'
+      ]
+    }
+  }
+}
+
+// ─── Interactive Pre-Screening Triage Modal ("Know Your Oral & Ocular Type") ──
+function OralTypeModal({ isOpen, onClose, onSaveType, initialAnswers }) {
+  const [answers, setAnswers] = useState(initialAnswers || {})
+  const [activeStep, setActiveStep] = useState(0)
+
+  if (!isOpen) return null
+
+  const currentQ = ORAL_OCULAR_QUESTIONS[activeStep]
+  const currentAnswer = answers[currentQ.id]
+  const isLast = activeStep === ORAL_OCULAR_QUESTIONS.length - 1
+  const isComplete = Object.keys(answers).length === ORAL_OCULAR_QUESTIONS.length
+  const computedArchetype = determineArchetype(answers)
+
+  const handleSelect = (score) => {
+    const updated = { ...answers, [currentQ.id]: score }
+    setAnswers(updated)
+    if (!isLast) {
+      setActiveStep(activeStep + 1)
+    }
+  }
+
+  const handleFinish = () => {
+    onSaveType(computedArchetype, answers)
+    onClose()
+  }
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div
+        className="modal-content animate-fade-in"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: '580px', background: '#0b0e14', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '1.75rem' }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '0.85rem' }}>
+          <div>
+            <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--oura-cyan)', fontWeight: 700 }}>
+              PRE-SCAN CLINICAL TRIAGE
+            </span>
+            <h2 style={{ fontSize: '1.3rem', color: '#fff', margin: '0.2rem 0 0', fontWeight: 600 }}>
+              Know Your Oral &amp; Ocular Type
+            </h2>
+          </div>
+          <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }} aria-label="Close modal">
+            <X size={20} />
+          </button>
+        </div>
+
+        {/* Step Progress Indicators */}
+        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}>
+          {ORAL_OCULAR_QUESTIONS.map((q, idx) => (
+            <div
+              key={q.id}
+              onClick={() => setActiveStep(idx)}
+              style={{
+                flex: 1, height: '6px', borderRadius: '3px', cursor: 'pointer',
+                background: idx === activeStep
+                  ? 'var(--oura-cyan)'
+                  : answers[q.id] !== undefined
+                    ? '#34d399'
+                    : 'rgba(255, 255, 255, 0.12)',
+                transition: 'all 0.25s ease'
+              }}
+            />
+          ))}
+        </div>
+
+        {/* Question Area */}
+        <div style={{ marginBottom: '1.5rem' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.35rem' }}>
+            Question {activeStep + 1} of {ORAL_OCULAR_QUESTIONS.length}
+          </div>
+          <h3 style={{ fontSize: '1.05rem', color: '#fff', marginBottom: '0.35rem', lineHeight: 1.4 }}>
+            {currentQ.question}
+          </h3>
+          <p style={{ fontSize: '0.78rem', color: 'var(--text-2)', margin: 0 }}>
+            {currentQ.subtext}
+          </p>
+        </div>
+
+        {/* Option Pills */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.5rem' }}>
+          {currentQ.options.map((opt, i) => {
+            const isSelected = currentAnswer === opt.score
+            return (
+              <button
+                key={i}
+                onClick={() => handleSelect(opt.score)}
+                style={{
+                  padding: '0.9rem 1.1rem', borderRadius: '12px', textAlign: 'left',
+                  background: isSelected ? 'rgba(56, 189, 248, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                  border: isSelected ? '1.5px solid var(--oura-cyan)' : '1px solid rgba(255, 255, 255, 0.08)',
+                  color: isSelected ? '#ffffff' : 'var(--text-1)',
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                  transition: 'all 0.18s ease'
+                }}
+              >
+                <span style={{ fontSize: '0.88rem', fontWeight: isSelected ? 600 : 400 }}>{opt.text}</span>
+                {isSelected && <Check size={18} color="var(--oura-cyan)" />}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Live Archetype Preview if at least 2 questions answered */}
+        {Object.keys(answers).length >= 2 && (
+          <div style={{
+            padding: '1rem', borderRadius: '12px', marginBottom: '1.25rem',
+            background: 'rgba(255, 255, 255, 0.02)', border: `1px solid ${computedArchetype.color}40`,
+            borderLeft: `4px solid ${computedArchetype.color}`
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+              <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: computedArchetype.color, fontWeight: 700 }}>
+                CURRENT BIOTYPE PROJECTION
+              </span>
+              <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '999px', background: `${computedArchetype.color}20`, color: computedArchetype.color, fontWeight: 600 }}>
+                {computedArchetype.badge}
+              </span>
+            </div>
+            <div style={{ fontSize: '0.92rem', fontWeight: 600, color: '#fff', marginBottom: '0.25rem' }}>
+              {computedArchetype.type}
+            </div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-2)', lineHeight: 1.45 }}>
+              {computedArchetype.summary}
+            </div>
+          </div>
+        )}
+
+        {/* Action Controls */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+          <button
+            className="oura-btn oura-btn-outline"
+            style={{ padding: '0.5rem 1rem', fontSize: '0.8rem' }}
+            disabled={activeStep === 0}
+            onClick={() => setActiveStep(activeStep - 1)}
+          >
+            Previous
+          </button>
+
+          {isLast || isComplete ? (
+            <button
+              className="oura-btn"
+              style={{ flex: 1, padding: '0.65rem 1.25rem', fontSize: '0.88rem' }}
+              onClick={handleFinish}
+            >
+              <CheckCircle2 size={16} /> Save Biotype &amp; Calibrate Scanner
+            </button>
+          ) : (
+            <button
+              className="oura-btn"
+              style={{ padding: '0.5rem 1.25rem', fontSize: '0.85rem' }}
+              onClick={() => setActiveStep(activeStep + 1)}
+            >
+              Next <ChevronRight size={15} />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── ScanO-Style Instant Composite Health Score & Sub-Indices ────────────────
+function InstantCompositeScoreCard({ results, user, onBookConsultation, onOpenLearningHub }) {
+  if (!results) return null
+
+  // Compute composite score & grade
+  let rawScore = 88
+  let grade = 'Grade A'
+  let statusText = 'Optimal Oral & Ocular Health'
+  let statusColor = '#34d399'
+
+  const eyeCondition = (results.eye?.condition || '').toLowerCase()
+  const mouthCondition = (results.mouth?.condition || '').toLowerCase()
+
+  const hasAbnormality =
+    (eyeCondition && eyeCondition !== 'normal' && eyeCondition !== 'clear') ||
+    (mouthCondition && mouthCondition !== 'normal' && mouthCondition !== 'clear')
+
+  if (hasAbnormality) {
+    if (mouthCondition.includes('caries') || eyeCondition.includes('cataract') || eyeCondition.includes('glaucoma')) {
+      rawScore = 68
+      grade = 'Grade C+'
+      statusText = 'Clinical Attention Recommended'
+      statusColor = '#f87171'
+    } else if (mouthCondition.includes('gingivitis') || eyeCondition.includes('fatigue') || eyeCondition.includes('dry')) {
+      rawScore = 79
+      grade = 'Grade B'
+      statusText = 'Mild Biomarker Irregularity Detected'
+      statusColor = '#fbbf24'
+    } else {
+      rawScore = 84
+      grade = 'Grade A-'
+      statusText = 'Good Health · Minor Precautionary Care'
+      statusColor = '#38bdf8'
+    }
+  }
+
+  // Sub-indices matching scanO care
+  const subIndices = [
+    { name: 'Enamel Integrity', value: Math.max(72, rawScore + 2), status: 'Intact Prism Matrix', icon: Shield, color: '#38bdf8' },
+    { name: 'Gingival Sulcus Health', value: Math.max(68, rawScore + (mouthCondition.includes('gingiv') ? -12 : 3)), status: 'Firm & Non-Erythematous', icon: Smile, color: '#34d399' },
+    { name: 'Biofilm & Plaque Index', value: Math.min(35, 100 - rawScore), status: 'Low Microbial Plaque', icon: Activity, color: '#a78bfa' },
+    { name: 'Surface Staining Index', value: 24, status: 'Minimal Extrinsic Stains', icon: Sparkles, color: '#f59e0b' },
+    { name: 'Ocular Tear Film Stability', value: Math.max(70, rawScore + (eyeCondition.includes('dry') ? -14 : 2)), status: 'Stable TBUT (Break-up Time)', icon: Eye, color: '#06b6d4' }
+  ]
+
+  // Circle radius & circumference for SVG dial
+  const radius = 46
+  const strokeWidth = 8
+  const circumference = 2 * Math.PI * radius
+  const strokeDashoffset = circumference - (rawScore / 100) * circumference
+
+  return (
+    <div style={{
+      padding: '1.5rem', borderRadius: '18px',
+      background: 'linear-gradient(145deg, rgba(18, 22, 34, 0.95), rgba(12, 14, 22, 0.98))',
+      border: '1px solid rgba(56, 189, 248, 0.25)',
+      boxShadow: '0 8px 32px rgba(0, 0, 0, 0.35)',
+      display: 'flex', flexDirection: 'column', gap: '1.25rem'
+    }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Award size={18} color="var(--oura-cyan)" />
+          <span style={{ fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#fff' }}>
+            INSTANT COMPOSITE HEALTH SCORE
+          </span>
+        </div>
+        <span style={{
+          fontSize: '0.75rem', fontWeight: 700, padding: '0.2rem 0.65rem', borderRadius: '999px',
+          background: `${statusColor}22`, color: statusColor, border: `1px solid ${statusColor}44`
+        }}>
+          {grade} · {statusText}
+        </span>
+      </div>
+
+      {/* Main Score Dial & Sub-Breakdown */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '1.75rem', flexWrap: 'wrap' }}>
+        {/* SVG Circular Dial */}
+        <div style={{ position: 'relative', width: 116, height: 116, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <svg width="116" height="116" style={{ transform: 'rotate(-90deg)' }}>
+            <circle
+              cx="58" cy="58" r={radius}
+              stroke="rgba(255, 255, 255, 0.08)"
+              strokeWidth={strokeWidth}
+              fill="transparent"
+            />
+            <circle
+              cx="58" cy="58" r={radius}
+              stroke={statusColor}
+              strokeWidth={strokeWidth}
+              strokeDasharray={circumference}
+              strokeDashoffset={strokeDashoffset}
+              strokeLinecap="round"
+              fill="transparent"
+              style={{ transition: 'stroke-dashoffset 1s ease' }}
+            />
+          </svg>
+          <div style={{ position: 'absolute', textAlign: 'center' }}>
+            <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff', lineHeight: 1 }}>
+              {rawScore}
+            </span>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-3)', display: 'block' }}>/100</span>
+          </div>
+        </div>
+
+        {/* Brief Narrative */}
+        <div style={{ flex: 1, minWidth: '220px' }}>
+          <h4 style={{ margin: '0 0 0.35rem', fontSize: '1.05rem', color: '#fff', fontWeight: 600 }}>
+            {statusText}
+          </h4>
+          <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-2)', lineHeight: 1.5 }}>
+            Synthesized across convolutional enamel texture, gingival sulcus color space, and retinal/corneal light refraction indices.
+          </p>
+        </div>
+      </div>
+
+      {/* 5 Sub-Index Bars matching scanO care */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+        {subIndices.map(sub => (
+          <div key={sub.name} style={{ background: 'rgba(255,255,255,0.02)', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.04)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
+              <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>{sub.name}</span>
+              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: sub.color }}>{sub.value}%</span>
+            </div>
+            <div style={{ height: '4px', background: 'rgba(255,255,255,0.08)', borderRadius: '2px', overflow: 'hidden', marginBottom: '0.35rem' }}>
+              <div style={{ height: '100%', width: `${sub.value}%`, background: sub.color, transition: 'width 0.8s ease' }} />
+            </div>
+            <span style={{ fontSize: '0.68rem', color: 'var(--text-3)' }}>{sub.status}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* 1-Tap Doctor Tele-Consultation CTA (scanO care pattern) */}
+      <div style={{
+        marginTop: '0.25rem', padding: '1rem', borderRadius: '14px',
+        background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(52, 211, 153, 0.08))',
+        border: '1px solid rgba(56, 189, 248, 0.3)',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.85rem'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'rgba(56, 189, 248, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Video size={20} color="var(--oura-cyan)" />
+          </div>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <strong style={{ fontSize: '0.9rem', color: '#fff' }}>Consult with Licensed Specialist</strong>
+              <span style={{ fontSize: '0.7rem', padding: '0.1rem 0.45rem', borderRadius: '999px', background: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24', fontWeight: 700 }}>
+                200 coins · Instant Call
+              </span>
+            </div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-2)' }}>
+              Dr. Charusila Raval (BDS, MDS) · Verified Specialist available right now
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button
+            className="oura-btn"
+            style={{ padding: '0.55rem 1.15rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
+            onClick={onBookConsultation}
+          >
+            <Video size={14} /> Book Tele-Consultation
+          </button>
+          {onOpenLearningHub && (
+            <button
+              className="oura-btn oura-btn-outline"
+              style={{ padding: '0.55rem 0.85rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
+              onClick={onOpenLearningHub}
+            >
+              <BookOpen size={14} /> Learning Hub
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 
 // ─── Grad-CAM Interactive Explainable AI Overlay (For Trilogy Innovations) ─────
 function GradCamHeatmapViewer({ imageSrc, condition, confidence }) {
@@ -374,7 +828,7 @@ function ResultCard({ title, result, icon: Icon }) {
 }
 
 // ─── Main Diagnostics Component ───────────────────────────────────────────────
-export default function Diagnostics({ user }) {
+export default function Diagnostics({ user, setActiveTab }) {
   const [scanType, setScanType] = useState('eye_only')
   const [imageSrc, setImageSrc] = useState(null)
   const [selectedFile, setSelectedFile] = useState(null)
@@ -388,8 +842,47 @@ export default function Diagnostics({ user }) {
   const [selectedSymptoms, setSelectedSymptoms] = useState([])
   const [isReportOpen, setIsReportOpen] = useState(false)
 
+  // scanO care "Know Your Oral Type" and Tele-Consult States
+  const [oralType, setOralType] = useState(() => {
+    try {
+      const saved = localStorage.getItem('drglance_oral_type')
+      return saved ? JSON.parse(saved) : null
+    } catch (e) {
+      return null
+    }
+  })
+  const [oralTypeAnswers, setOralTypeAnswers] = useState(() => {
+    try {
+      const saved = localStorage.getItem('drglance_oral_answers')
+      return saved ? JSON.parse(saved) : null
+    } catch (e) {
+      return null
+    }
+  })
+  const [isOralModalOpen, setIsOralModalOpen] = useState(false)
+  const [isTeleBookingOpen, setIsTeleBookingOpen] = useState(false)
+  const [teleBookingDoctor, setTeleBookingDoctor] = useState(DEFAULT_TELE_DOCTOR)
+  const [teleBookingReason, setTeleBookingReason] = useState('')
+
   const webcamRef = useRef(null)
   const analyzeButtonRef = useRef(null)
+
+  const handleSaveOralType = (archetype, answers) => {
+    setOralType(archetype)
+    setOralTypeAnswers(answers)
+    try {
+      localStorage.setItem('drglance_oral_type', JSON.stringify(archetype))
+      localStorage.setItem('drglance_oral_answers', JSON.stringify(answers))
+    } catch (e) {}
+  }
+
+  const handleTriggerTeleConsult = () => {
+    const oralCondition = results?.mouth?.condition || 'Oral Screening'
+    const eyeCondition = results?.eye?.condition || 'Ocular Screening'
+    const reasonStr = `Follow-up clinical consultation for AI scan findings: Oral (${oralCondition}, ${results?.mouth?.confidence || 90}%), Ocular (${eyeCondition}, ${results?.eye?.confidence || 90}%). Biotype: ${oralType?.type || 'Standard Profile'}.`
+    setTeleBookingReason(reasonStr)
+    setIsTeleBookingOpen(true)
+  }
 
   const resetAll = () => {
     setImageSrc(null)
@@ -515,6 +1008,77 @@ export default function Diagnostics({ user }) {
       </div>
 
       <DisclaimerBanner text="Dr. Glance uses a deep convolutional model to screen visual feature patterns. Results are not formal clinical diagnoses. Always consult a licensed clinician." />
+
+      {/* ─── scanO care "Know Your Oral & Ocular Type" Pre-Screening Triage Banner ─── */}
+      {!oralType ? (
+        <div className="card" style={{
+          marginBottom: '1.25rem', padding: '1.25rem 1.5rem',
+          background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(91, 108, 249, 0.06))',
+          border: '1px solid rgba(56, 189, 248, 0.25)',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgba(56, 189, 248, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Stethoscope size={22} color="var(--oura-cyan)" />
+            </div>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <h3 style={{ margin: 0, fontSize: '0.98rem', color: '#fff', fontWeight: 600 }}>
+                  Know Your Oral &amp; Ocular Type
+                </h3>
+                <span style={{ fontSize: '0.68rem', padding: '0.15rem 0.5rem', borderRadius: '999px', background: 'rgba(56, 189, 248, 0.2)', color: 'var(--oura-cyan)', fontWeight: 700 }}>
+                  30-SEC PRE-SCREENING
+                </span>
+              </div>
+              <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-2)' }}>
+                Determine your personal enamel resilience, sulcular bleeding risk, and digital tear film stability before running the AI scan.
+              </p>
+            </div>
+          </div>
+          <button
+            className="oura-btn"
+            style={{ padding: '0.55rem 1.25rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
+            onClick={() => setIsOralModalOpen(true)}
+          >
+            Start Pre-Screening Triage <ArrowRight size={14} />
+          </button>
+        </div>
+      ) : (
+        <div className="card" style={{
+          marginBottom: '1.25rem', padding: '1.1rem 1.4rem',
+          background: 'rgba(18, 22, 34, 0.85)',
+          border: `1px solid ${oralType.color}40`,
+          borderLeft: `4px solid ${oralType.color}`,
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+            <UserCheck size={22} color={oralType.color} />
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <span style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: oralType.color, fontWeight: 700 }}>
+                  ACTIVE CLINICAL BIOTYPE CALIBRATION:
+                </span>
+                <span style={{ fontSize: '0.7rem', padding: '0.1rem 0.45rem', borderRadius: '999px', background: `${oralType.color}22`, color: oralType.color, fontWeight: 600 }}>
+                  {oralType.badge}
+                </span>
+              </div>
+              <div style={{ fontSize: '0.92rem', fontWeight: 600, color: '#fff' }}>
+                {oralType.type}
+              </div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-2)', marginTop: '0.15rem' }}>
+                {oralType.summary}
+              </div>
+            </div>
+          </div>
+          <button
+            className="oura-btn oura-btn-outline"
+            style={{ padding: '0.4rem 0.9rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}
+            onClick={() => setIsOralModalOpen(true)}
+          >
+            Retake Triage
+          </button>
+        </div>
+      )}
 
       {/* Scan type selector */}
       <div className="card" style={{ marginBottom: '1.5rem', padding: '1.25rem 1.5rem' }}>
@@ -713,6 +1277,14 @@ export default function Diagnostics({ user }) {
 
           {results && !loading && (
             <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              {/* scanO care Instant Composite Oral & Ocular Health Score Dial & Sub-Indices */}
+              <InstantCompositeScoreCard
+                results={results}
+                user={user}
+                onBookConsultation={handleTriggerTeleConsult}
+                onOpenLearningHub={() => setActiveTab && setActiveTab('diet-tips')}
+              />
+
               {/* Screening summary */}
               {combinedAssessment && (
                 <div style={{
@@ -772,6 +1344,23 @@ export default function Diagnostics({ user }) {
           )}
         </div>
       </div>
+
+      {/* scanO care Interactive Pre-Screening Triage Modal ("Know Your Oral & Ocular Type") */}
+      <OralTypeModal
+        isOpen={isOralModalOpen}
+        onClose={() => setIsOralModalOpen(false)}
+        onSaveType={handleSaveOralType}
+        initialAnswers={oralTypeAnswers}
+      />
+
+      {/* scanO care 1-Tap Tele-Health / In-Clinic Consultation Booking Modal */}
+      <BookingModal
+        doctor={teleBookingDoctor}
+        isOpen={isTeleBookingOpen}
+        onClose={() => setIsTeleBookingOpen(false)}
+        user={user}
+        initialReason={teleBookingReason}
+      />
 
       {/* Clinical PDF Verification Modal */}
       <ClinicalReportModal

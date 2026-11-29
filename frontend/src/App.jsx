@@ -2,7 +2,7 @@ import { useState } from 'react'
 import {
   Activity, Camera, Home, MessageSquare, Apple, Bell, LogOut,
   MapPin, Stethoscope, Clock, Menu, X, Sparkles, Moon, Heart, Flame,
-  Sun, Plus, Zap
+  Sun, Plus, Zap, BookOpen
 } from 'lucide-react'
 import Dashboard from './pages/Dashboard'
 import Diagnostics from './pages/Diagnostics'
@@ -30,7 +30,7 @@ const NAV_SECTIONS = [
     items: [
       { key: 'history', icon: Clock, label: 'Scan History' },
       { key: 'reminders', icon: Bell, label: 'Care Reminders' },
-      { key: 'diet-tips', icon: Apple, label: 'Nutrition & Diet' },
+      { key: 'diet-tips', icon: BookOpen, label: 'Learning Hub' },
     ]
   },
   {
@@ -71,7 +71,7 @@ function App() {
   const renderContent = () => {
     switch (activeTab) {
       case 'dashboard':      return <Dashboard user={user} setActiveTab={setActiveTab} />
-      case 'scan':           return <Diagnostics user={user} />
+      case 'scan':           return <Diagnostics user={user} setActiveTab={setActiveTab} />
       case 'history':        return <History user={user} />
       case 'appointments':   return <Appointments user={user} />
       case 'symptom-checker': return <SymptomChecker user={user} setActiveTab={setActiveTab} />
