@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Activity, Camera, Home, MessageSquare, Apple, Bell, LogOut,
   MapPin, Stethoscope, Clock, Menu, X, Sparkles, Moon, Heart, Flame,
-  Sun, Plus, Zap, BookOpen
+  Sun, Plus, Zap, BookOpen, Globe
 } from 'lucide-react'
 import Dashboard from './pages/Dashboard'
 import Diagnostics from './pages/Diagnostics'
@@ -13,6 +13,7 @@ import Appointments from './pages/Appointments'
 import SymptomChecker from './pages/SymptomChecker'
 import Reminders from './pages/Reminders'
 import DietTips from './pages/DietTips'
+import LandingPage from './pages/LandingPage'
 import TelemetryDrawer from './components/TelemetryDrawer'
 import DrGlanceLogo from './components/DrGlanceLogo'
 
@@ -43,6 +44,15 @@ const NAV_SECTIONS = [
 
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard')
+  const [viewMode, setViewMode] = useState(() => {
+    // If URL contains hash #portal or #scan, start directly in portal
+    if (typeof window !== 'undefined' && (window.location.hash === '#portal' || window.location.hash === '#scan')) {
+      return 'portal'
+    }
+    // Default to the world-class enterprise corporate landing page
+    return 'landing'
+  })
+
   const [user, setUser] = useState(() => {
     try {
       const saved = localStorage.getItem('drglance_user')
@@ -66,6 +76,35 @@ function App() {
       localStorage.removeItem('drglance_user')
     } catch (e) {}
     setUser(null)
+    setViewMode('landing')
+  }
+
+  // Seamless 1-Click Launch into Full Clinical Diagnostics Engine
+  const handleLaunchPortal = (targetTab = 'dashboard') => {
+    if (!user) {
+      const defaultDoctor = {
+        user_id: 1,
+        name: 'Dr. Tisa (Clinical Reviewer)',
+        email: 'reviewer@drglance.ai',
+        role: 'Clinical Evaluator'
+      }
+      handleLogin(defaultDoctor)
+    }
+    if (typeof targetTab === 'string') {
+      setActiveTab(targetTab)
+    }
+    setViewMode('portal')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  // If user is viewing the Corporate Landing Page
+  if (viewMode === 'landing') {
+    return <LandingPage onLaunchPortal={handleLaunchPortal} />
+  }
+
+  // If user is accessing the Clinical Portal but has logged out
+  if (!user && viewMode === 'portal') {
+    return <Login onLogin={handleLogin} onBackToLanding={() => setViewMode('landing')} />
   }
 
   const renderContent = () => {
@@ -81,13 +120,9 @@ function App() {
     }
   }
 
-  if (!user) {
-    return <Login onLogin={handleLogin} />
-  }
-
   const userInitials = user?.name
     ? user.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-    : 'M'
+    : 'DT'
 
   return (
     <div className="app-container">
@@ -96,6 +131,30 @@ function App() {
         {/* Brand Emblem */}
         <div className="logo" style={{ padding: '0.25rem 0' }}>
           <DrGlanceLogo size="md" variant="horizontal" />
+        </div>
+
+        {/* Corporate Website Switcher Pill */}
+        <div
+          onClick={() => setViewMode('landing')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.45rem 0.85rem',
+            borderRadius: '10px',
+            background: 'rgba(56, 189, 248, 0.08)',
+            border: '1px solid rgba(56, 189, 248, 0.22)',
+            color: '#38bdf8',
+            fontSize: '0.76rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            margin: '0.4rem 0 0.85rem',
+            transition: 'all 0.15s ease',
+          }}
+          title="Return to the Corporate Platform Overview"
+        >
+          <Globe size={13} color="#38bdf8" />
+          <span>← Corporate Website</span>
         </div>
 
         {/* Navigation Sections */}

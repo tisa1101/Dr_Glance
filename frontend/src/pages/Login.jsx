@@ -10,7 +10,7 @@ const FEATURES = [
   { icon: '🔒', title: 'Zero-Knowledge Privacy', text: 'All clinical biometric telemetry encrypted at rest & in transit' },
 ]
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, onBackToLanding }) {
   const [isLogin, setIsLogin] = useState(true)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -127,8 +127,26 @@ export default function Login({ onLogin }) {
         borderRight: '1px solid rgba(255, 255, 255, 0.07)',
       }}>
         {/* Brand Header */}
-        <div style={{ padding: '0.25rem 0' }}>
+        <div style={{ padding: '0.25rem 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <DrGlanceLogo size="lg" variant="horizontal" />
+          {onBackToLanding && (
+            <button
+              type="button"
+              onClick={onBackToLanding}
+              style={{
+                background: 'rgba(255, 255, 255, 0.05)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                borderRadius: '9999px',
+                padding: '0.4rem 0.95rem',
+                color: '#38bdf8',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              ← Corporate Website
+            </button>
+          )}
         </div>
 
         {/* Central Editorial Narrative & Video Graphics */}
