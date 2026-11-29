@@ -33,9 +33,10 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic']
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function renderFormattedText(text) {
   if (!text) return null
-  return text.split(/(\*\*.*?\*\*)/g).map((part, i) =>
+  const cleaned = text.replace(/^###\s*/gm, '')
+  return cleaned.split(/(\*\*.*?\*\*)/g).map((part, i) =>
     part.startsWith('**') && part.endsWith('**')
-      ? <strong key={i}>{part.slice(2, -2)}</strong>
+      ? <strong key={i} style={{ color: '#fff' }}>{part.slice(2, -2)}</strong>
       : part
   )
 }
@@ -489,7 +490,7 @@ function InstantCompositeScoreCard({ results, user, onBookConsultation, onOpenLe
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             className="oura-btn"
             style={{ padding: '0.55rem 1.15rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
@@ -935,7 +936,7 @@ function runEdgeInference(scanType, selectedSymptoms, oralType) {
   const mouthText = results.mouth ? `• Oral Modality: ${results.mouth.condition} (${results.mouth.confidence}% confidence)\n  ${results.mouth.alerts.join(' ')}` : ''
   const profileText = oralType ? `\n• Calibrated Clinical Biotype: ${oralType.type} (${oralType.badge})` : ''
 
-  const combinedAssessment = `### DR. GLANCE CLINICAL AI SYNTHESIS\n${eyeText}\n${mouthText}${profileText}\n\n**Recommendation**: Correlate visual findings with clinical exam. If symptoms persist or pain increases, consult a certified physician.`
+  const combinedAssessment = `${eyeText}\n${mouthText}${profileText}\n\n**Next Steps**: Correlate visual findings with clinical exam. If symptoms persist or pain increases, consult a certified physician.`
 
   return { results, symptomMatches, combinedAssessment }
 }
