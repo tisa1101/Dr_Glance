@@ -46,6 +46,14 @@ function confidenceBadgeType(confidence) {
   return 'danger'
 }
 
+function conditionSeverityBorder(condition) {
+  if (!condition) return 'var(--border, rgba(255, 255, 255, 0.1))'
+  const c = condition.toLowerCase()
+  if (c.includes('normal') || c.includes('healthy') || c.includes('optimal') || c.includes('intact')) return 'var(--success, #34d399)'
+  if (c.includes('fatigue') || c.includes('dry') || c.includes('gingiv') || c.includes('stain') || c.includes('demineral')) return 'var(--warning, #f59e0b)'
+  return 'var(--oura-coral, #e07a5f)'
+}
+
 // ─── Default Tele-Consult Specialist (Matching scanO care Verified Doctors) ──
 const DEFAULT_TELE_DOCTOR = {
   id: 'dr-charusila',
